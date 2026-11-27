@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ブックマークチート工房</title>
+<style>
+:root{color-scheme:dark;--bg:#10131b;--panel:#1b2130;--line:#343e52;--text:#edf2ff;--muted:#aab5ca;--accent:#6c8cff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#10131b,#171c2c);color:var(--text);font:16px system-ui,sans-serif}
+main{max-width:900px;margin:0 auto;padding:24px 16px 48px}header{padding:8px 0 20px}h1{font-size:clamp(24px,5vw,34px);margin:0 0 8px}p{color:var(--muted);line-height:1.6}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{margin:12px 0}label{display:block;font-weight:650;margin-bottom:7px}
+input,select,textarea{width:100%;background:#111722;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit}
+textarea{min-height:160px;resize:vertical;font:13px ui-monospace,monospace}
+button{border:0;border-radius:10px;padding:11px 15px;background:var(--accent);color:white;font-weight:700;cursor:pointer;margin:5px 5px 5px 0}button.secondary{background:#465166}
+.output{background:#0d1119;border:1px solid #343e52;border-radius:10px;padding:12px;overflow-wrap:anywhere;font:12px ui-monospace,monospace;min-height:70px;white-space:pre-wrap}
+small{color:var(--muted);line-height:1.6}.notice{border-left:3px solid var(--accent);padding-left:12px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}main{padding:18px 12px}}
+</style>
+</head>
+<body><main>
+<header><h1>🧰 ブックマークチート工房</h1><p>JavaScriptをブックマークレット形式に変換してコピー。自分のゲームや検証用ページで使うコードを作成できます。</p></header>
+<section class="panel">
+<div class="field"><label for="kind">テンプレート</label><select id="kind">
+<option value="custom">カスタムJavaScript</option><option value="click">指定要素をクリック</option><option value="inspect">ページ内のゲーム関連変数を調査</option><option value="display">ページ上の数字を倍率変更（表示のみ）</option></select></div>
+<div class="grid"><div class="field"><label for="selector">CSSセレクター（クリック・表示数字）</label><input id="selector" value="button" placeholder="例: button / #score / .coin"></div><div class="field"><label for="multiplier">倍率</label><input id="multiplier" type="number" value="10" step="any"></div></div>
+<div class="field"><label for="code">JavaScriptコード</label><textarea id="code" spellcheck="false">alert('ブックマークレット起動！');</textarea><small>カスタムを選択した場合、この欄のコードを使います。</small></div>
+<button id="generate">生成する</button><button id="copy">コードをコピー</button><button class="secondary" id="reset">リセット</button>
+<div class="field"><label>生成結果</label><div class="output" id="result">ここに生成コードが表示されます。</div></div><p id="status" aria-live="polite"></p>
+</section>
+<section class="panel"><h2>ブックマークへの登録</h2><ol><li>「生成する」→「コードをコピー」。</li><li>ブラウザで新しいブックマークを作成する。</li><li>名前を付け、URL欄にコピーしたコード（javascript: から始まる）を貼り付けて保存。</li><li>対象ページを開いてブックマークを押して実行。</li></ol><p class="notice"><small>注意：テンプレートの数字倍率はDOM上の表示を書き換えるだけで、ゲームの内部データを変更するものではありません。サイトによってはブックマークレットの実行が制限されます。コードは自分のゲームや許可された検証環境で使用してください。</small></p></section>
+</main>
+<script>
+(() => {
+ const $=id=>document.getElementById(id);
+ const n=()=>Number($('multiplier').value)||1;
+ const escSel=()=>JSON.stringify($('selector').value);
+ function build(){
+  const kind=$('kind').value;let code='';
+  if(kind==='custom')code=$('code').value;
+  else if(kind==='click')code=`(()=>{const es=document.querySelectorAll(${escSel()});es.forEach(e=>e.click());alert('クリック実行: '+es.length+'件')})()`;
+  else if(kind==='inspect')code=`(()=>{const keys=Object.keys(window).filter(k=>/game|score|coin|money|player|speed|health|hp|level/i.test(k));console.log('候補変数',keys);alert('候補変数をConsoleに表示しました（開発者Consoleを確認）')})()`;
+  else if(kind==='display')code=`(()=>{const m=${n()};document.querySelectorAll(${escSel()}).forEach(e=>{const t=e.textContent.trim();if(/^[-+]?\\d+(\\.\\d+)?$/.test(t))e.textContent=String(Number(t)*m)});alert('画面表示の数字を '+m+' 倍しました（表示のみ）')})()`;
+  const url='javascript:'+code.trim();$('result').textContent=url;$('status').textContent='生成完了';return url;
+ }
+ $('generate').onclick=build;
+ $('copy').onclick=async()=>{build();try{await navigator.clipboard.writeText($('result').textContent);$('status').textContent='コピーしました！ブックマークURL欄に貼り付けてください。'}catch{$('status').textContent='コピーできません。生成結果を手動で選択してコピーしてください。'}};
+ $('kind').onchange=()=>{const k=$('kind').value;if(k==='custom')$('code').value="alert('ブックマークレット起動！');";else $('code').value='テンプレートを選択中です。生成ボタンでコードを作成します。';};
+ $('reset').onclick=()=>{$('kind').value='custom';$('selector').value='button';$('multiplier').value='10';$('code').value="alert('ブックマークレット起動！');";$('result').textContent='ここに生成コードが表示されます。';$('status').textContent='';};
+ build();
+})();
+</script>
+</body></html>
